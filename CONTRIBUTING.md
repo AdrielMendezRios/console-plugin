@@ -4,7 +4,7 @@ This guide covers the change workflow for the OpenShift Partner Labs Console
 Plugin. The [README](README.md) covers what the plugin does and how to run and
 deploy it.
 
-![Eight-step contribution workflow: claim an issue, branch and change, make check, open a pull request, GitHub Actions, review, merge to main, make release.](docs/images/contribution-workflow.svg)
+![Eight-step contribution workflow: claim an issue, branch and change, make check, open a pull request, GitHub Actions, review, merge to main, push a release tag.](docs/images/contribution-workflow.svg)
 
 <details>
 <summary>Diagram source</summary>
@@ -18,11 +18,12 @@ flowchart LR
     ci["GitHub Actions<br/>Validate virt-cookbook quickstarts<br/>Lint card-page.spec.ts<br/>no cluster credentials"]
     review["Review<br/>OWNERS reviewers and approvers<br/>make checkout-pr PR=#lt;n#gt;"]
     merge["Merge to main"]
-    release["make release<br/>Build, push, helm upgrade<br/>IMAGE=#lt;registry#gt;/#lt;name#gt;:#lt;tag#gt;"]
+    release["Push a release tag<br/>git tag -s vX.Y.Z after the version bump merges<br/>Release workflow pushes quay.io/rhopl/console-demos-ocp-virtualization"]
     claim --> change --> check --> pr --> ci --> review --> merge --> release
     %% make check runs make lint, make test, and make build-plugin; lint applies fixes, so review the diff before committing
     %% Translations: run yarn i18n after changing user-visible text and commit the locales/ changes
     %% CI checks: both run on every pull request without cluster credentials
+    %% Release: the tag must equal the version in package.json and Chart.yaml; see the Release section
 ```
 
 </details>
@@ -58,7 +59,8 @@ handles both commands and replies on the issue when a claim is refused.
 5. Run `yarn i18n` after adding or changing user-visible text and commit the
    `locales/` changes.
 6. Verify the change in a Console. Run `yarn start` and `yarn start-console`
-   against a cluster you are logged in to, or deploy with `make release`.
+   against a cluster you are logged in to, or deploy your own image with
+   `make release IMAGE=<registry>/<name>:<tag>`.
    Quick Start run controls need the Web Terminal; the local Console does not
    execute embedded commands.
 
@@ -100,12 +102,50 @@ Two GitHub Actions checks run on every pull request:
 
 Both run without cluster credentials. Fix failures before requesting review.
 
+A third workflow, Release, runs only when a tag `vX.Y.Z` is pushed. The
+[Release](#release) section describes it.
+
 ## Review
 
 Reviewers and approvers are listed in [OWNERS](OWNERS). A reviewer can check
 out a pull request with `make checkout-pr PR=<number>` and deploy it to a test
 cluster with `make deploy-pr PR=<number> IMAGE_REGISTRY=<registry>/<namespace>`.
 Both targets require a clean working tree.
+
+## Release
+
+[`.github/workflows/release.yml`](.github/workflows/release.yml) runs when a
+tag matching `vX.Y.Z` is pushed. The git tag and the image tag are the same
+string.
+
+1. Open a pull request that sets `version` and `consolePlugin.version` in
+   [`package.json`](package.json) and `version` in
+   [`Chart.yaml`](charts/console-demos-ocp-virtualization/Chart.yaml) to
+   `X.Y.Z`. Merge it.
+2. On `main` at the merged commit:
+
+   ```sh
+   git tag -s vX.Y.Z -m "vX.Y.Z"
+   ```
+
+   ```sh
+   git push origin vX.Y.Z
+   ```
+
+The workflow runs three jobs in order:
+
+| Job     | Runs                                                                                                                                                                                                                              |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| verify  | Fails unless the tag equals `v` plus the three version fields. Then runs ESLint, stylelint, `tsc` for `scripts/`, the unit tests, and `yarn validate:quickstarts`.                                                                |
+| image   | Builds `linux/amd64` and `linux/arm64` and pushes `quay.io/rhopl/console-demos-ocp-virtualization` with tags `vX.Y.Z`, `vX.Y`, `vX`, and `latest`. Authenticates with the `QUAY_USERNAME` and `QUAY_PASSWORD` repository secrets. |
+| release | Packages the chart and creates a GitHub Release for the tag with generated notes and the chart `.tgz` attached.                                                                                                                   |
+
+A tag that fails `verify` builds nothing. Delete the tag, fix the versions,
+and push the tag again.
+
+`Run workflow` on the Actions page builds both platforms from a branch without
+logging in or pushing, and skips the release job. Use it to test the image
+build before tagging.
 
 ## Dependencies
 

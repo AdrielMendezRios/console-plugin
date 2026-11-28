@@ -228,6 +228,18 @@ OpenShift release; verify that in a Console. Console markers such as
 
 ## Deploy
 
+Released images are published to
+`quay.io/rhopl/console-demos-ocp-virtualization`. Each git tag `vX.Y.Z` pushes
+the image tags `vX.Y.Z`, `vX.Y`, `vX`, and `latest` for `linux/amd64` and
+`linux/arm64`. The [Release section of CONTRIBUTING](CONTRIBUTING.md#release)
+describes the tag workflow. Deploy a released image with:
+
+```sh
+make deploy IMAGE=quay.io/rhopl/console-demos-ocp-virtualization:v1.0.0
+```
+
+Build, push, and deploy your own image with:
+
 ```sh
 make release IMAGE=quay.io/your-namespace/console-demos-ocp-virtualization:latest
 ```

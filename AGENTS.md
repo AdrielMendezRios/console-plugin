@@ -164,6 +164,14 @@ When instantiating from template, update:
 
 ## Build & Deployment
 
+### Release workflow
+`.github/workflows/release.yml` runs on a pushed tag `vX.Y.Z`. It fails unless
+`package.json` `version`, `consolePlugin.version`, and `Chart.yaml` `version`
+equal `X.Y.Z`, then pushes `quay.io/rhopl/console-demos-ocp-virtualization`
+with tags `vX.Y.Z`, `vX.Y`, `vX`, and `latest` for amd64 and arm64, and
+creates a GitHub Release. Bump the three version fields in a pull request
+before tagging. See the Release section of CONTRIBUTING.md.
+
 ### Building Image
 ```bash
 docker build -t quay.io/my-repository/my-plugin:latest .
