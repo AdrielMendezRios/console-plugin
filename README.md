@@ -3,9 +3,6 @@
 [![Release workflow](https://github.com/redhat-openshift-partner-labs/console-demos-ocp-virtualization/actions/workflows/release.yml/badge.svg)](https://github.com/redhat-openshift-partner-labs/console-demos-ocp-virtualization/actions/workflows/release.yml)
 [![Latest release](https://img.shields.io/github/v/release/redhat-openshift-partner-labs/console-demos-ocp-virtualization)](https://github.com/redhat-openshift-partner-labs/console-demos-ocp-virtualization/releases)
 [![License](https://img.shields.io/github/license/redhat-openshift-partner-labs/console-demos-ocp-virtualization)](LICENSE)
-[![Validate virt-cookbook](https://github.com/redhat-openshift-partner-labs/console-demos-ocp-virtualization/actions/workflows/validate-virt-cookbook.yml/badge.svg?branch=main)](https://github.com/redhat-openshift-partner-labs/console-demos-ocp-virtualization/actions/workflows/validate-virt-cookbook.yml)
-[![Lint card page E2E test](https://github.com/redhat-openshift-partner-labs/console-demos-ocp-virtualization/actions/workflows/lint-card-page.yml/badge.svg?branch=main)](https://github.com/redhat-openshift-partner-labs/console-demos-ocp-virtualization/actions/workflows/lint-card-page.yml)
-[![Container image on quay.io](https://img.shields.io/badge/quay.io-rhopl%2Fconsole--demos--ocp--virtualization-blue)](https://quay.io/repository/rhopl/console-demos-ocp-virtualization)
 
 This OpenShift Console dynamic plugin adds a **Virtualization Demos** page of
 guided OpenShift Virtualization demos for partners evaluating OpenShift
