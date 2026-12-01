@@ -6,7 +6,7 @@ metadata:
   labels:
     {{- include "console-demos-ocp-virtualization.labels" . | nindent 4 }}
 spec:
-  displayName: "VM Cookbook: Static IP Configuration"
+  displayName: "Static IP Configuration"
   description: "Configure static secondary IPs with cloud-init, test connectivity between two Fedora VMs, and verify persistence after a restart."
   durationMinutes: 20
   tags:

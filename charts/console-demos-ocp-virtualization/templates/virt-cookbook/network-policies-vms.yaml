@@ -6,7 +6,7 @@ metadata:
   labels:
     {{- include "console-demos-ocp-virtualization.labels" . | nindent 4 }}
 spec:
-  displayName: "VM Cookbook: Network Policies for VMs"
+  displayName: "Network Policies for VMs"
   description: "Control access to a VM with NetworkPolicy: verify connectivity, deny ingress, and allow HTTP from a labeled client."
   durationMinutes: 15
   tags:

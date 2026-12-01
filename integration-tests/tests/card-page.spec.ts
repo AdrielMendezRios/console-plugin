@@ -180,7 +180,7 @@ test.describe('Console plugin cards', () => {
     await page.goto('/console-demos-ocp-virtualization');
     await page.getByTestId('card-action-network-policies-vms').click();
     await expect(
-      page.getByRole('heading', { name: 'VM Cookbook: Network Policies for VMs', exact: true }),
+      page.getByRole('heading', { name: 'Network Policies for VMs', exact: true }),
     ).toBeVisible();
     await expect(
       page.getByText('Create the demo project and clients', { exact: true }),
@@ -191,7 +191,7 @@ test.describe('Console plugin cards', () => {
     await page.goto('/console-demos-ocp-virtualization');
     await page.getByTestId('card-action-static-ip-configuration').click();
     await expect(
-      page.getByRole('heading', { name: 'VM Cookbook: Static IP Configuration', exact: true }),
+      page.getByRole('heading', { name: 'Static IP Configuration', exact: true }),
     ).toBeVisible();
     await expect(page.getByText('Create a dedicated test project', { exact: true })).toBeVisible();
   });
