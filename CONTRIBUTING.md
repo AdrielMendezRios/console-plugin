@@ -42,7 +42,7 @@ The [devcontainer](.devcontainer) definition provides this toolchain.
 ## Find work
 
 Open issues are listed in the
-[issue tracker](https://github.com/redhat-openshift-partner-labs/console-plugin/issues).
+[issue tracker](https://github.com/redhat-openshift-partner-labs/console-demos-ocp-virtualization/issues).
 Comment `/assign` on an open, unassigned issue to claim it. Comment `/unassign`
 to release it. The workflow in
 [`.github/workflows/assign-issue.yml`](.github/workflows/assign-issue.yml)
