@@ -86,6 +86,14 @@
   body: Manage virtual machine lifecycle by starting, monitoring, pausing, and stopping VMs.
   quickStartId: vm-lifecycle-states
 
+- id: live-migration
+  kind: quickstart
+  topic: operate
+  durationMinutes: 20
+  title: Live-migrate a virtual machine
+  body: Move a running virtual machine to another node and verify that the guest stays available.
+  quickStartId: live-migration
+
 - id: cloning-vms
   kind: quickstart
   topic: operate
