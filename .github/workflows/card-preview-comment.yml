@@ -1,0 +1,192 @@
+# Publishes the drawings from a `Card preview` run to the `card-previews` branch and
+# keeps one comment on the pull request that embeds them. It runs in the base
+# repository with write tokens, so it never executes code from the pull request: it
+# only copies SVG files that pass the checks below and posts a comment that names them.
+name: Card preview comment
+
+on:
+  workflow_run:
+    workflows: [Card preview]
+    types: [completed]
+
+permissions: {}
+
+# Pushes to card-previews must not race each other.
+concurrency:
+  group: card-preview-comment
+  cancel-in-progress: false
+
+env:
+  PREVIEW_BRANCH: card-previews
+  MAX_CARDS: '50'
+  MAX_BYTES: '1048576'
+
+jobs:
+  comment:
+    name: Publish previews and comment
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read # download the artifact of the triggering run
+      contents: write # push to the card-previews branch
+      pull-requests: write # create, edit, or delete the comment
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: card-preview
+          path: card-preview
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Check the artifact
+        id: artifact
+        # The artifact was produced by the pull request's code. Accept only a manifest whose
+        # entries are DNS-label ids, each backed by a small SVG file without scripts.
+        run: |
+          set -euo pipefail
+          cd card-preview
+          test -f manifest.json
+          jq -e '.schema == 1 and (.cards | type == "array") and (.cards | length) <= ($max | tonumber)' \
+            --arg max "$MAX_CARDS" manifest.json > /dev/null
+          count=0
+          while IFS=$'\t' read -r id change file; do
+            [[ "$id" =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]] || { echo "bad id: $id"; exit 1; }
+            [[ "$change" == added || "$change" == changed ]] || { echo "bad change: $change"; exit 1; }
+            [[ "$file" == "$id.svg" ]] || { echo "bad file: $file"; exit 1; }
+            test -f "$file" || { echo "missing: $file"; exit 1; }
+            size=$(stat -c %s "$file")
+            [ "$size" -le "$MAX_BYTES" ] || { echo "too large: $file"; exit 1; }
+            [[ "$(head -c 4 "$file")" == "<svg" ]] || { echo "not an SVG: $file"; exit 1; }
+            ! grep -qi -e '<script' -e 'javascript:' -e 'onload=' "$file" || { echo "rejected: $file"; exit 1; }
+            count=$((count + 1))
+          done < <(jq -r '.cards[] | [.id, .change, .file] | @tsv' manifest.json)
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          echo "Accepted $count preview(s)."
+
+      - name: Find the pull request
+        id: pr
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const { owner, repo } = context.repo;
+            // workflow_run lists pull requests only for branches of this repository; fork
+            // pull requests are found through the head commit instead.
+            let pr = run.pull_requests.find((candidate) => candidate.head.sha === run.head_sha);
+            if (!pr) {
+              const { data } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+                owner,
+                repo,
+                commit_sha: run.head_sha,
+              });
+              pr = data.find(
+                (candidate) =>
+                  candidate.state === 'open' &&
+                  candidate.head.sha === run.head_sha &&
+                  candidate.head.repo?.full_name === run.head_repository.full_name,
+              );
+            }
+            if (!pr) {
+              core.notice(`No open pull request has head ${run.head_sha}; skipping.`);
+              core.setOutput('number', '');
+              return;
+            }
+            core.setOutput('number', String(pr.number));
+
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        if: steps.pr.outputs.number != '' && steps.artifact.outputs.count != '0'
+        with:
+          path: repo
+          persist-credentials: true # the push below uses the job token
+
+      - name: Publish previews to the card-previews branch
+        id: publish
+        if: steps.pr.outputs.number != '' && steps.artifact.outputs.count != '0'
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          cd repo
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git fetch --depth=1 origin "$PREVIEW_BRANCH"; then
+            git worktree add --detach ../previews FETCH_HEAD
+          else
+            # First run: start the branch with an empty tree.
+            git worktree add --detach ../previews
+            git -C ../previews checkout --orphan "$PREVIEW_BRANCH"
+            git -C ../previews rm -rfq .
+          fi
+          cd ../previews
+          rm -rf "pr-$PR_NUMBER"
+          mkdir "pr-$PR_NUMBER"
+          cp ../card-preview/*.svg "pr-$PR_NUMBER/"
+          git add -A
+          git commit -q -m "Card previews for #$PR_NUMBER at $HEAD_SHA"
+          git push origin "HEAD:refs/heads/$PREVIEW_BRANCH"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Create, update, or remove the comment
+        if: steps.pr.outputs.number != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          PREVIEW_COMMIT: ${{ steps.publish.outputs.commit }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        with:
+          script: |
+            const { readFileSync } = require('node:fs');
+            const { owner, repo } = context.repo;
+            const issue_number = Number(process.env.PR_NUMBER);
+            const marker = '<!-- card-preview -->';
+            const manifest = JSON.parse(readFileSync('card-preview/manifest.json', 'utf8'));
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+            const existing = comments.find(
+              (comment) => comment.user?.type === 'Bot' && comment.body?.startsWith(marker),
+            );
+
+            if (manifest.cards.length === 0) {
+              if (existing) {
+                await github.rest.issues.deleteComment({ owner, repo, comment_id: existing.id });
+                core.info('Removed the card preview comment: no cards changed.');
+              }
+              return;
+            }
+
+            const commit = process.env.PREVIEW_COMMIT;
+            const head = process.env.HEAD_SHA;
+            // raw.githubusercontent.com serves the SVG files GitHub's image proxy embeds.
+            const base = `https://raw.githubusercontent.com/${owner}/${repo}/${commit}/pr-${issue_number}`;
+            const sections = manifest.cards.map(
+              (card) => `#### \`${card.id}\` (${card.change})\n\n![${card.id}](${base}/${card.file})`,
+            );
+            const body = [
+              marker,
+              '### Card preview',
+              '',
+              `Drawing of the Virtualization Demos cards changed at ${head} ` +
+                `([render log](${process.env.RUN_URL})). Colors come from PatternFly tokens; ` +
+                'text wrapping is estimated, so check long titles in a real Console.',
+              '',
+              ...sections,
+              '',
+            ].join('\n');
+
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+              core.info(`Updated comment ${existing.id}.`);
+            } else {
+              const { data } = await github.rest.issues.createComment({ owner, repo, issue_number, body });
+              core.info(`Created comment ${data.id}.`);
+            }
