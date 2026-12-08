@@ -130,6 +130,20 @@ yarn preview:cards --out docs/plans/card-preview
 Pass `--base <file>` with another revision of `src/cards.yaml` to draw only the
 cards that differ from it.
 
+To screenshot the real PatternFly card for the same set, install the Playwright
+Chromium once and run the screenshot script on the output directory:
+
+```bash
+yarn playwright install chromium
+```
+
+```bash
+yarn screenshot:cards --dir docs/plans/card-preview
+```
+
+It writes `<id>-light.png` and `<id>-dark.png` next to each SVG. The
+pull request comment does not use these yet.
+
 A third workflow, Release, runs only when a tag `vX.Y.Z` is pushed. The
 [Release](#release) section describes it.
 

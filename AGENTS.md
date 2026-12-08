@@ -98,6 +98,10 @@ adds or changes in `src/cards.yaml` with `yarn preview:cards`.
 `.github/workflows/card-preview-comment.yml` publishes the SVGs to the
 `card-previews` branch and keeps one comment on the pull request. The renderer
 is `scripts/card-preview.ts`; its tests are `scripts/card-preview.spec.ts`.
+`scripts/card-harness.ts` server-renders the real PatternFly card and
+`scripts/screenshot-card-preview.ts` screenshots it with Playwright
+(`yarn screenshot:cards --dir <dir>`); the workflows do not use the
+screenshots yet.
 
 ### Code Quality
 - `yarn lint` - runs eslint and stylelint (with --fix)
