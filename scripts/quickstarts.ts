@@ -10,11 +10,11 @@ const TEMPLATES = 'templates/virt-cookbook';
 const IMAGE = 'plugin.image=example.invalid/console-demos-ocp-virtualization:ci';
 type Mapping = Record<string, unknown>;
 
-function check(condition: unknown, path: string, message: string): asserts condition {
+export function check(condition: unknown, path: string, message: string): asserts condition {
   if (!condition) throw new Error(`${path}: ${message}`);
 }
 
-function mapping(value: unknown, path: string): Mapping {
+export function mapping(value: unknown, path: string): Mapping {
   check(
     value !== null && typeof value === 'object' && !Array.isArray(value),
     path,
@@ -23,13 +23,13 @@ function mapping(value: unknown, path: string): Mapping {
   return value as Mapping;
 }
 
-function text(value: unknown, path: string, max = Infinity): string {
+export function text(value: unknown, path: string, max = Infinity): string {
   check(typeof value === 'string' && value.trim().length > 0, path, 'expected a nonblank string');
   check(Array.from(value).length <= max, path, `must contain at most ${String(max)} characters`);
   return value;
 }
 
-function positiveInteger(value: unknown, path: string): number {
+export function positiveInteger(value: unknown, path: string): number {
   check(
     typeof value === 'number' && Number.isInteger(value) && value > 0,
     path,
@@ -38,7 +38,7 @@ function positiveInteger(value: unknown, path: string): number {
   return value;
 }
 
-function list(value: unknown, path: string): unknown[] {
+export function list(value: unknown, path: string): unknown[] {
   check(Array.isArray(value), path, 'expected a list');
   return value as unknown[];
 }
