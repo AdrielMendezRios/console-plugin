@@ -43,6 +43,9 @@ export interface Preview {
 
 const CARD_ID = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
 
+// Footer text of a quickstart card; src/data/kinds.ts holds the translated source.
+export const CARD_ACTION = 'Start demo';
+
 export function readCards(source: string, path: string): PreviewCard[] {
   const seen = new Set<string>();
   return list(parseYaml(source, path), path).map((value, index) => {
@@ -417,10 +420,10 @@ function panel(input: PanelInput): string {
   );
   y += shape.bodyLines.length * m.bodySize * m.bodyLineHeight + m.spacerLg;
 
-  // Footer: the kind's action text from src/data/kinds.ts.
+  // Footer
   parts.push(
     textLines(
-      ['Start demo'],
+      [CARD_ACTION],
       contentX,
       y,
       m.bodySize,
