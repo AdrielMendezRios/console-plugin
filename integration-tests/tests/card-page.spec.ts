@@ -97,7 +97,7 @@ test.describe('Console plugin cards', () => {
 
   test('filters cards by topic', async ({ page }) => {
     await page.goto('/console-demos-ocp-virtualization');
-    await page.getByRole('button', { name: 'Windows' }).click();
+    await page.getByTestId('topic-windows').click();
     await expect(page.getByTestId('card-windows-vm-virtio-drivers')).toBeVisible();
     await expect(page.getByTestId('card-windows-golden-images')).toBeVisible();
     await expect(page.getByTestId('card-ssh-access-windows-vms')).toBeVisible();
