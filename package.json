@@ -22,7 +22,6 @@
     "test": "LANG=en_US.UTF-8 jest",
     "validate:quickstarts": "node scripts/validate-quickstarts.ts",
     "preview:cards": "node scripts/render-card-preview.ts",
-    "screenshot:cards": "node scripts/screenshot-card-preview.ts",
     "lint": "eslint src scripts integration-tests --fix --max-warnings 0 && stylelint 'src/**/*.css' --allow-empty-input --fix",
     "test-e2e": "playwright test --headed",
     "test-e2e-headless": "playwright test"

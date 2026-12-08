@@ -1,7 +1,7 @@
-# Publishes the drawings from a `Card preview` run to the `card-previews` branch and
+# Publishes the screenshots from a `Card preview` run to the `card-previews` branch and
 # keeps one comment on the pull request that embeds them. It runs in the base
 # repository with write tokens, so it never executes code from the pull request: it
-# only copies SVG files that pass the checks below and posts a comment that names them.
+# only copies PNG files that pass the checks below and posts a comment that names them.
 name: Card preview comment
 
 on:
@@ -19,7 +19,7 @@ concurrency:
 env:
   PREVIEW_BRANCH: card-previews
   MAX_CARDS: '50'
-  MAX_BYTES: '1048576'
+  MAX_BYTES: '2097152'
 
 jobs:
   comment:
@@ -44,25 +44,26 @@ jobs:
       - name: Check the artifact
         id: artifact
         # The artifact was produced by the pull request's code. Accept only a manifest whose
-        # entries are DNS-label ids, each backed by a small SVG file without scripts.
+        # entries are DNS-label ids, each backed by two small files with the PNG signature.
         run: |
           set -euo pipefail
           cd card-preview
           test -f manifest.json
-          jq -e '.schema == 1 and (.cards | type == "array") and (.cards | length) <= ($max | tonumber)' \
+          jq -e '.schema == 2 and (.cards | type == "array") and (.cards | length) <= ($max | tonumber)' \
             --arg max "$MAX_CARDS" manifest.json > /dev/null
           count=0
-          while IFS=$'\t' read -r id change file; do
+          while IFS=$'\t' read -r id change light dark; do
             [[ "$id" =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]] || { echo "bad id: $id"; exit 1; }
             [[ "$change" == added || "$change" == changed ]] || { echo "bad change: $change"; exit 1; }
-            [[ "$file" == "$id.svg" ]] || { echo "bad file: $file"; exit 1; }
-            test -f "$file" || { echo "missing: $file"; exit 1; }
-            size=$(stat -c %s "$file")
-            [ "$size" -le "$MAX_BYTES" ] || { echo "too large: $file"; exit 1; }
-            [[ "$(head -c 4 "$file")" == "<svg" ]] || { echo "not an SVG: $file"; exit 1; }
-            ! grep -qi -e '<script' -e 'javascript:' -e 'onload=' "$file" || { echo "rejected: $file"; exit 1; }
+            [[ "$light" == "$id-light.png" && "$dark" == "$id-dark.png" ]] || { echo "bad files: $light $dark"; exit 1; }
+            for file in "$light" "$dark"; do
+              test -f "$file" || { echo "missing: $file"; exit 1; }
+              size=$(stat -c %s "$file")
+              [ "$size" -le "$MAX_BYTES" ] || { echo "too large: $file"; exit 1; }
+              [[ "$(head -c 8 "$file" | od -An -tx1 | tr -d ' \n')" == "89504e470d0a1a0a" ]] || { echo "not a PNG: $file"; exit 1; }
+            done
             count=$((count + 1))
-          done < <(jq -r '.cards[] | [.id, .change, .file] | @tsv' manifest.json)
+          done < <(jq -r '.cards[] | [.id, .change, .files.light, .files.dark] | @tsv' manifest.json)
           echo "count=$count" >> "$GITHUB_OUTPUT"
           echo "Accepted $count preview(s)."
 
@@ -124,7 +125,7 @@ jobs:
           cd ../previews
           rm -rf "pr-$PR_NUMBER"
           mkdir "pr-$PR_NUMBER"
-          cp ../card-preview/*.svg "pr-$PR_NUMBER/"
+          cp ../card-preview/*.png "pr-$PR_NUMBER/"
           git add -A
           git commit -q -m "Card previews for #$PR_NUMBER at $HEAD_SHA"
           git push origin "HEAD:refs/heads/$PREVIEW_BRANCH"
@@ -166,18 +167,25 @@ jobs:
 
             const commit = process.env.PREVIEW_COMMIT;
             const head = process.env.HEAD_SHA;
-            // raw.githubusercontent.com serves the SVG files GitHub's image proxy embeds.
+            // raw.githubusercontent.com serves the PNG files GitHub's image proxy embeds.
             const base = `https://raw.githubusercontent.com/${owner}/${repo}/${commit}/pr-${issue_number}`;
-            const sections = manifest.cards.map(
-              (card) => `#### \`${card.id}\` (${card.change})\n\n![${card.id}](${base}/${card.file})`,
+            const image = (card, theme) =>
+              `<img src="${base}/${card.files[theme]}" width="300" alt="${card.id}, ${theme} theme">`;
+            const sections = manifest.cards.map((card) =>
+              [
+                `#### \`${card.id}\` (${card.change})`,
+                '',
+                '<table><tr><th>Light</th><th>Dark</th></tr>',
+                `<tr><td>${image(card, 'light')}</td><td>${image(card, 'dark')}</td></tr></table>`,
+              ].join('\n'),
             );
             const body = [
               marker,
               '### Card preview',
               '',
-              `Drawing of the Virtualization Demos cards changed at ${head} ` +
-                `([render log](${process.env.RUN_URL})). Colors come from PatternFly tokens; ` +
-                'text wrapping is estimated, so check long titles in a real Console.',
+              `Screenshots of the Virtualization Demos cards changed at ${head} ` +
+                `([render log](${process.env.RUN_URL})), rendered with PatternFly at the ` +
+                'narrowest gallery width in the light and dark Console themes.',
               '',
               ...sections,
               '',

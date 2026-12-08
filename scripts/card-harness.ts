@@ -6,12 +6,10 @@ import type * as Icons from '@patternfly/react-icons';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server.js';
 import { getTopics } from '../src/data/topics.ts';
-import { CARD_ACTION, type PreviewCard } from './card-preview.ts';
+import { CARD_ACTION, type PreviewCard, type Theme } from './card-preview.ts';
 
 // Renders the PatternFly card markup that src/components/DemosPage.tsx produces for one
 // src/cards.yaml entry into a standalone HTML page, so a browser can draw the real thing.
-
-export type Theme = 'light' | 'dark';
 
 // Gallery minWidths in DemosPage.tsx; the narrowest width a card gets in the Console.
 export const CARD_MIN_WIDTH = 300;
