@@ -93,15 +93,15 @@ docs/plans/            # Working plans and scratch renders, ignored by Git
 4. Navigate to http://localhost:9000/console-demos-ocp-virtualization
 
 ### Card preview on pull requests
-`.github/workflows/card-preview.yml` draws an SVG of each card a pull request
-adds or changes in `src/cards.yaml` with `yarn preview:cards`.
-`.github/workflows/card-preview-comment.yml` publishes the SVGs to the
-`card-previews` branch and keeps one comment on the pull request. The renderer
-is `scripts/card-preview.ts`; its tests are `scripts/card-preview.spec.ts`.
-`scripts/card-harness.ts` server-renders the real PatternFly card and
-`scripts/screenshot-card-preview.ts` screenshots it with Playwright
-(`yarn screenshot:cards --dir <dir>`); the workflows do not use the
-screenshots yet.
+`.github/workflows/card-preview.yml` screenshots each card a pull request
+adds or changes in `src/cards.yaml` with `yarn preview:cards`, which needs a
+Playwright Chromium (`yarn playwright install chromium --only-shell`).
+`.github/workflows/card-preview-comment.yml` publishes the PNGs to the
+`card-previews` branch and keeps one comment on the pull request.
+`scripts/card-preview.ts` reads and diffs the registry,
+`scripts/card-harness.ts` server-renders the PatternFly card, and
+`scripts/render-card-preview.ts` drives the browser. Tests are the matching
+`.spec.ts` files.
 
 ### Code Quality
 - `yarn lint` - runs eslint and stylelint (with --fix)

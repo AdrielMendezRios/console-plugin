@@ -95,11 +95,11 @@ verified, including the OpenShift release used for any Console verification.
 
 Three GitHub Actions workflows run on every pull request:
 
-| Workflow                           | Runs                                                                                             |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Validate virt-cookbook quickstarts | Type-checks and lints `scripts/`, runs `yarn validate:quickstarts`, then runs the unit tests.    |
-| Lint card-page.spec.ts             | Runs ESLint on the Playwright card page test.                                                    |
-| Card preview                       | Draws an SVG of each card that the pull request adds or changes in `src/cards.yaml` (see below). |
+| Workflow                           | Runs                                                                                          |
+| ---------------------------------- | --------------------------------------------------------------------------------------------- |
+| Validate virt-cookbook quickstarts | Type-checks and lints `scripts/`, runs `yarn validate:quickstarts`, then runs the unit tests. |
+| Lint card-page.spec.ts             | Runs ESLint on the Playwright card page test.                                                 |
+| Card preview                       | Screenshots each card that the pull request adds or changes in `src/cards.yaml` (see below).  |
 
 All run without cluster credentials. Fix failures in the first two before
 requesting review.
@@ -108,44 +108,33 @@ requesting review.
 
 When a pull request adds or changes an entry in `src/cards.yaml`, the Card
 preview workflow runs `yarn preview:cards` against the base branch's copy of the
-registry and uploads one SVG per changed card. A second workflow, Card preview
-comment, runs in the base repository after the first completes. It pushes the
-SVG files to the `card-previews` branch under `pr-<number>/` and creates or
-updates one comment on the pull request that embeds them, side by side in the
-light and dark Console themes. A push that leaves no card changed removes the
-comment. Fork pull requests get the comment too, because the second workflow
-runs with the base repository's token.
+registry. The script server-renders the same PatternFly card that the gallery
+page renders, opens it in a Playwright Chromium at the narrowest gallery width,
+and uploads one light and one dark PNG per changed card. A second workflow,
+Card preview comment, runs in the base repository after the first completes. It
+checks that the artifact holds only PNG files named after card ids, pushes them
+to the `card-previews` branch under `pr-<number>/`, and creates or updates one
+comment on the pull request that embeds them. A push that leaves no card
+changed removes the comment. Fork pull requests get the comment too, because
+the second workflow runs with the base repository's token.
 
-The drawing is an approximation. Colors and spacing come from the PatternFly
-token stylesheet that `@patternfly/react-core` ships; text wrapping is
-estimated from average glyph widths. Check long titles and bodies in a real
-Console before merging.
+The screenshot shows the card's default state with the Red Hat fonts that
+PatternFly ships. It does not show hover or focus styling, and it is rendered
+outside the Console page, so the surrounding layout is not part of it.
 
-To draw every card locally:
+To render locally, install the Playwright Chromium headless shell once, then
+run the script:
+
+```bash
+yarn playwright install chromium --only-shell
+```
 
 ```bash
 yarn preview:cards --out docs/plans/card-preview
 ```
 
-Pass `--base <file>` with another revision of `src/cards.yaml` to draw only the
-cards that differ from it.
-
-To screenshot the real PatternFly card for the same set, install the Playwright
-Chromium once and run the screenshot script on the output directory:
-
-```bash
-yarn playwright install chromium
-```
-
-```bash
-yarn screenshot:cards --dir docs/plans/card-preview
-```
-
-It writes `<id>-light.png` and `<id>-dark.png` next to each SVG. The
-pull request comment does not use these yet.
-
-A third workflow, Release, runs only when a tag `vX.Y.Z` is pushed. The
-[Release](#release) section describes it.
+Pass `--base <file>` with another revision of `src/cards.yaml` to render only
+the cards that differ from it.
 
 ## Review
 
