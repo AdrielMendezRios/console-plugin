@@ -78,6 +78,7 @@ tsconfig.json          # TypeScript config (strict: true)
 webpack.config.ts     # Module federation + build config
 locales/               # i18n translation files
 charts/                # Helm chart and ConsoleQuickStart resources
+scripts/               # Quick Start validator and card preview renderer
 integration-tests/     # Playwright e2e tests
 docs/images/           # README and CONTRIBUTING diagrams and the SVG style guide
 docs/plans/            # Working plans and scratch renders, ignored by Git
@@ -90,6 +91,13 @@ docs/plans/            # Working plans and scratch renders, ignored by Git
 2. `yarn start` - starts dev server on port 9001 with CORS
 3. `yarn start-console` - runs OpenShift console in container (requires cluster login)
 4. Navigate to http://localhost:9000/console-demos-ocp-virtualization
+
+### Card preview on pull requests
+`.github/workflows/card-preview.yml` draws an SVG of each card a pull request
+adds or changes in `src/cards.yaml` with `yarn preview:cards`.
+`.github/workflows/card-preview-comment.yml` publishes the SVGs to the
+`card-previews` branch and keeps one comment on the pull request. The renderer
+is `scripts/card-preview.ts`; its tests are `scripts/card-preview.spec.ts`.
 
 ### Code Quality
 - `yarn lint` - runs eslint and stylelint (with --fix)

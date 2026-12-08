@@ -180,6 +180,11 @@ demo card needs no new route or exposed module.
 
 ### Verify
 
+A pull request that adds or changes a card gets a Card preview comment with a
+drawing of each changed card in the light and dark themes. The
+[Card preview comment](CONTRIBUTING.md#card-preview-comment) section of
+CONTRIBUTING.md describes the workflow and its limits.
+
 Card metadata ships in the plugin image; resource content and install switches
 ship in the Helm chart. Rebuild and deploy the image for card changes, and
 upgrade the Helm release for resource changes, as described under

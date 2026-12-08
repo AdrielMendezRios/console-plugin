@@ -15,14 +15,14 @@ flowchart LR
     change["Branch and change<br/>Fork, or branch with push access<br/>make install"]
     check["make check<br/>Lint, tests, Quick Start validation, and the plugin build<br/>make lint applies fixes"]
     pr["Open a pull request<br/>Against main: what changed, why, and how it was verified<br/>git commit -s"]
-    ci["GitHub Actions<br/>Validate virt-cookbook quickstarts<br/>Lint card-page.spec.ts<br/>no cluster credentials"]
+    ci["GitHub Actions<br/>Validate virt-cookbook quickstarts<br/>Lint card-page.spec.ts<br/>Card preview comment<br/>no cluster credentials"]
     review["Review<br/>OWNERS reviewers and approvers<br/>make checkout-pr PR=#lt;n#gt;"]
     merge["Merge to main"]
     release["Push a release tag<br/>git tag -s vX.Y.Z after the version bump merges<br/>Release workflow pushes quay.io/rhopl/console-demos-ocp-virtualization"]
     claim --> change --> check --> pr --> ci --> review --> merge --> release
     %% make check runs make lint, make test, and make build-plugin; lint applies fixes, so review the diff before committing
     %% Translations: run yarn i18n after changing user-visible text and commit the locales/ changes
-    %% CI checks: both run on every pull request without cluster credentials
+    %% CI checks: all run on every pull request without cluster credentials
     %% Release: the tag must equal the version in package.json and Chart.yaml; see the Release section
 ```
 
@@ -93,14 +93,42 @@ same change when behavior, configuration, or workflow changes.
 Open the pull request against `main`. State what changed, why, and how it was
 verified, including the OpenShift release used for any Console verification.
 
-Two GitHub Actions checks run on every pull request:
+Three GitHub Actions workflows run on every pull request:
 
-| Check                              | Runs                                                                                          |
-| ---------------------------------- | --------------------------------------------------------------------------------------------- |
-| Validate virt-cookbook quickstarts | Type-checks and lints `scripts/`, runs `yarn validate:quickstarts`, then runs the unit tests. |
-| Lint card-page.spec.ts             | Runs ESLint on the Playwright card page test.                                                 |
+| Workflow                           | Runs                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Validate virt-cookbook quickstarts | Type-checks and lints `scripts/`, runs `yarn validate:quickstarts`, then runs the unit tests.    |
+| Lint card-page.spec.ts             | Runs ESLint on the Playwright card page test.                                                    |
+| Card preview                       | Draws an SVG of each card that the pull request adds or changes in `src/cards.yaml` (see below). |
 
-Both run without cluster credentials. Fix failures before requesting review.
+All run without cluster credentials. Fix failures in the first two before
+requesting review.
+
+### Card preview comment
+
+When a pull request adds or changes an entry in `src/cards.yaml`, the Card
+preview workflow runs `yarn preview:cards` against the base branch's copy of the
+registry and uploads one SVG per changed card. A second workflow, Card preview
+comment, runs in the base repository after the first completes. It pushes the
+SVG files to the `card-previews` branch under `pr-<number>/` and creates or
+updates one comment on the pull request that embeds them, side by side in the
+light and dark Console themes. A push that leaves no card changed removes the
+comment. Fork pull requests get the comment too, because the second workflow
+runs with the base repository's token.
+
+The drawing is an approximation. Colors and spacing come from the PatternFly
+token stylesheet that `@patternfly/react-core` ships; text wrapping is
+estimated from average glyph widths. Check long titles and bodies in a real
+Console before merging.
+
+To draw every card locally:
+
+```bash
+yarn preview:cards --out docs/plans/card-preview
+```
+
+Pass `--base <file>` with another revision of `src/cards.yaml` to draw only the
+cards that differ from it.
 
 A third workflow, Release, runs only when a tag `vX.Y.Z` is pushed. The
 [Release](#release) section describes it.

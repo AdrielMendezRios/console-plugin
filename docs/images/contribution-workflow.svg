@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1262 660" width="1262" height="660" role="img" aria-labelledby="title desc">
   <title id="title">Contribution workflow</title>
-  <desc id="desc">Eight steps from claiming an issue to releasing the merged change. 1: claim an issue by commenting /assign on an open, unassigned issue; /unassign releases it. 2: fork, or branch with push access, then run make install. 3: run make check, which runs lint, tests, Quick Start validation, and the build; make lint applies fixes. 4: open a pull request against main that states what changed, why, and how it was verified, with commits signed off by git commit -s. 5: GitHub Actions runs Validate virt-cookbook quickstarts and Lint card-page.spec.ts without cluster credentials. 6: OWNERS reviewers and approvers review; make checkout-pr PR=n checks out a pull request. 7: merge to main. 8: push a release tag with git tag -s vX.Y.Z after the version bump merges; the Release workflow pushes quay.io/rhopl/console-demos-ocp-virtualization. Constraints: make check runs make lint, make test, and make build-plugin, and lint applies fixes, so review the diff before committing; run yarn i18n after changing user-visible text and commit locales/; both CI checks run on every pull request without cluster credentials; the release tag must equal the version in package.json and Chart.yaml.</desc>
+  <desc id="desc">Eight steps from claiming an issue to releasing the merged change. 1: claim an issue by commenting /assign on an open, unassigned issue; /unassign releases it. 2: fork, or branch with push access, then run make install. 3: run make check, which runs lint, tests, Quick Start validation, and the build; make lint applies fixes. 4: open a pull request against main that states what changed, why, and how it was verified, with commits signed off by git commit -s. 5: GitHub Actions runs Validate virt-cookbook quickstarts, Lint card-page.spec.ts, and Card preview without cluster credentials; Card preview comment posts a drawing of added or changed cards. 6: OWNERS reviewers and approvers review; make checkout-pr PR=n checks out a pull request. 7: merge to main. 8: push a release tag with git tag -s vX.Y.Z after the version bump merges; the Release workflow pushes quay.io/rhopl/console-demos-ocp-virtualization. Constraints: make check runs make lint, make test, and make build-plugin, and lint applies fixes, so review the diff before committing; run yarn i18n after changing user-visible text and commit locales/; the CI workflows run on every pull request without cluster credentials; the release tag must equal the version in package.json and Chart.yaml.</desc>
 
   <style>
     .bg { fill: #ffffff; stroke: #d0d7de; }
@@ -89,7 +89,7 @@
   <text class="m b" x="260" y="160">run yarn i18n after changing user-visible text and commit the locales/ changes</text>
   <line class="rule" x1="56" y1="174" x2="1206" y2="174"/>
   <text class="t b k" x="56" y="192">CI checks</text>
-  <text class="m b" x="260" y="192">both run on every pull request without cluster credentials</text>
+  <text class="m b" x="260" y="192">all run on every pull request without cluster credentials</text>
 
   <!-- ===== Steps 1 to 4 ===== -->
   <text class="m lbl" x="40" y="254">WORKFLOW · STEPS 1 TO 4</text>
@@ -137,9 +137,10 @@
   <circle class="badge-core" cx="58" cy="462" r="10"/><text class="badge-t" x="58" y="466" text-anchor="middle">5</text>
   <text class="t h2" x="74" y="467">GitHub Actions</text>
   <line class="rule" x1="52" y1="482" x2="292" y2="482"/>
-  <text class="t b" x="52" y="504">Validate virt-cookbook quickstarts</text>
-  <text class="t b" x="52" y="522">Lint card-page.spec.ts</text>
-  <text class="m s" x="52" y="544">no cluster credentials</text>
+  <text class="t b" x="52" y="500">Validate virt-cookbook quickstarts</text>
+  <text class="t b" x="52" y="517">Lint card-page.spec.ts</text>
+  <text class="t b" x="52" y="534">Card preview comment</text>
+  <text class="m s" x="52" y="552">no cluster credentials</text>
 
   <!-- 6 Review -->
   <rect class="core" x="346" y="442" width="264" height="120" rx="12"/>
