@@ -108,7 +108,8 @@ requesting review.
 
 When a pull request adds or changes an entry in `src/cards.yaml`, the Card
 preview workflow runs `yarn preview:cards` against the base branch's copy of the
-registry. The script server-renders the same PatternFly card that the gallery
+registry. A pull request that leaves `src/cards.yaml` untouched skips the
+installs and uploads an empty manifest instead. The script server-renders the same PatternFly card that the gallery
 page renders, opens it in a Playwright Chromium at the narrowest gallery width,
 and uploads one light and one dark PNG per changed card. A second workflow,
 Card preview comment, runs in the base repository after the first completes. It
