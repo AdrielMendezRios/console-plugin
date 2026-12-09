@@ -116,8 +116,9 @@ Card preview comment, runs in the base repository after the first completes. It
 checks that the artifact holds only PNG files named after card ids, pushes them
 to the `card-previews` branch under `pr-<number>/`, and creates or updates one
 comment on the pull request that embeds them. A push that leaves no card
-changed removes the comment. Fork pull requests get the comment too, because
-the second workflow runs with the base repository's token.
+changed removes the comment. The second workflow runs with the base
+repository's token and finds the pull request by its head branch, so fork pull
+requests get the comment too.
 
 The screenshot shows the card's default state with the Red Hat fonts that
 PatternFly ships. It does not show hover or focus styling, and it is rendered
