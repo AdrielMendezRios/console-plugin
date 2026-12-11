@@ -275,6 +275,15 @@ test.describe('Console plugin cards', () => {
     await expect(page.getByText('Create the monitoring VM', { exact: true })).toBeVisible();
   });
 
+  test('opens the QEMU guest agent quick start', async ({ page }) => {
+    await page.goto('/console-demos-ocp-virtualization');
+    await page.getByTestId('card-action-install-qemu-guest-agent').click();
+    await expect(
+      page.getByRole('heading', { name: 'Install the QEMU Guest Agent', exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText('Create the project and Fedora VM', { exact: true })).toBeVisible();
+  });
+
   test('opens the VM export and import demo', async ({ page }) => {
     await page.goto('/console-demos-ocp-virtualization');
     await page.getByTestId('card-action-vm-export-import').click();

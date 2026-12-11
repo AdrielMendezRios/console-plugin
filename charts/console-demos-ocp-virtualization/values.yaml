@@ -77,6 +77,8 @@ plugin:
       enabled: true
     vm-monitoring-metrics:
       enabled: true
+    install-qemu-guest-agent:
+      enabled: true
   jobs:
     patchConsoles:
       enabled: true

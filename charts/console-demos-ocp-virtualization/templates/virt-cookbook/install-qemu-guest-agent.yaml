@@ -1,0 +1,374 @@
+# Adapted from the Installing QEMU Guest Agent tutorial at:
+# https://github.com/RedHatQuickCourses/ocp-virt-cookbook/blob/main/modules/getting-started/pages/installing-qemu-guest-agent.adoc
+{{- if (index .Values.plugin.quickStarts "install-qemu-guest-agent").enabled }}
+apiVersion: console.openshift.io/v1
+kind: ConsoleQuickStart
+metadata:
+  name: install-qemu-guest-agent
+  labels:
+    {{- include "console-demos-ocp-virtualization.labels" . | nindent 4 }}
+spec:
+  displayName: "Install the QEMU Guest Agent"
+  description: "Install and enable the QEMU guest agent in a Fedora VM, then verify guest reporting and automate the setup with cloud-init."
+  durationMinutes: 30
+  tags:
+    - virtualization
+    - kubevirt
+    - qemu-guest-agent
+    - cloud-init
+  prerequisites:
+    - "OpenShift 4.19+ with OpenShift Virtualization installed"
+    - "Permission to create projects and VirtualMachines, and a default StorageClass with at least 10Gi per VM"
+    - "Cluster access to quay.io/ocpv_cookbook and guest access to Fedora package repositories"
+    - "An authenticated oc CLI; Run controls require the Web Terminal Operator"
+    - "The Web Terminal (which includes `virtctl`) or the VM web console, for guest access"
+  introduction: |-
+    The QEMU guest agent runs inside a virtual machine and reports guest
+    information to OpenShift Virtualization. Without it, the VM still runs, but
+    the console cannot show guest OS details, filesystems, users, or the
+    guest-reported IP addresses and interfaces.
+
+    This Quick Start uses the `fedora-no-qga` cookbook image, which deliberately
+    omits the agent. You will install and enable it manually, verify that the VM
+    reports guest information, and then repeat the same setup with cloud-init so
+    new VMs start with the agent already running.
+
+    You will:
+
+    - Create a dedicated project and a Fedora VM without the guest agent.
+    - Confirm that the agent is missing in the guest.
+    - Install, enable, and verify the agent.
+    - Automate the installation with cloud-init.
+    - Remove the project and all demo resources.
+  tasks:
+    - title: "Create the project and Fedora VM"
+      description: |-
+        Create and select a dedicated project. If `qemu-ga-demo` already exists,
+        finish or remove the earlier demo before continuing.
+
+        `oc new-project qemu-ga-demo`{{"{{execute}}"}}
+
+        Create a Fedora VM with a persistent 10Gi root disk imported from the
+        `fedora-no-qga` cookbook image, two vCPUs, and 4Gi of memory. That image
+        is built without the guest agent, so the service is absent on first
+        boot. The cloud-init user data only creates a known `fedora` login for
+        the guest console.
+
+        ```
+        oc create -n qemu-ga-demo -f - <<'YAML'
+        apiVersion: kubevirt.io/v1
+        kind: VirtualMachine
+        metadata:
+          name: fedora-qga-demo
+          labels:
+            app.kubernetes.io/managed-by: console-demos-ocp-virtualization
+        spec:
+          runStrategy: Always
+          dataVolumeTemplates:
+            - apiVersion: cdi.kubevirt.io/v1beta1
+              kind: DataVolume
+              metadata:
+                name: fedora-qga-demo-rootdisk
+                labels:
+                  app.kubernetes.io/managed-by: console-demos-ocp-virtualization
+              spec:
+                source:
+                  registry:
+                    url: docker://quay.io/ocpv_cookbook/fedora-no-qga:latest
+                storage:
+                  resources:
+                    requests:
+                      storage: 10Gi
+          template:
+            metadata:
+              labels:
+                kubevirt.io/domain: fedora-qga-demo
+                app.kubernetes.io/managed-by: console-demos-ocp-virtualization
+            spec:
+              domain:
+                cpu:
+                  cores: 2
+                memory:
+                  guest: 4Gi
+                devices:
+                  disks:
+                    - name: rootdisk
+                      disk:
+                        bus: virtio
+                    - name: cloudinitdisk
+                      disk:
+                        bus: virtio
+                  interfaces:
+                    - name: default
+                      masquerade: {}
+              networks:
+                - name: default
+                  pod: {}
+              volumes:
+                - name: rootdisk
+                  dataVolume:
+                    name: fedora-qga-demo-rootdisk
+                - name: cloudinitdisk
+                  cloudInitNoCloud:
+                    userData: |-
+                      #cloud-config
+                      hostname: fedora-qga-demo
+                      users:
+                        - name: fedora
+                          lock_passwd: false
+                          plain_text_passwd: fedora
+                          groups: wheel
+                          sudo: ALL=(ALL) NOPASSWD:ALL
+                          shell: /bin/bash
+                      ssh_pwauth: false
+        YAML
+        ```{{"{{execute}}"}}
+
+        The image import can take several minutes. Wait for the VM to become
+        ready:
+
+        `oc wait -n qemu-ga-demo vm/fedora-qga-demo --for=condition=Ready --timeout=900s`{{"{{execute}}"}}
+
+        Expect `condition met`.
+      review:
+        instructions: "Is fedora-qga-demo Ready in the qemu-ga-demo project?"
+        failedTaskHelp: "Run `oc describe vm fedora-qga-demo -n qemu-ga-demo` and inspect the DataVolume and launcher pod events. The first import of the 10Gi disk can take several minutes; confirm the default StorageClass can bind a 10Gi claim and that the cluster can reach quay.io."
+      summary:
+        success: "The Fedora VM is running without the guest agent."
+        failed: "Resolve the VM, DataVolume, or storage problem before continuing."
+
+    - title: "Confirm the guest agent is missing"
+      description: |-
+        Display the VM and VMI state:
+
+        `oc get vm,vmi -n qemu-ga-demo`{{"{{execute}}"}}
+
+        Open a guest console in one of two ways:
+
+        - In the web console, go to **Virtualization > VirtualMachines**, switch
+          to the **qemu-ga-demo** project, open **fedora-qga-demo**, and choose
+          **Open web console**.
+        - In the Web Terminal, or a local shell with `virtctl`, run:
+
+        `virtctl console fedora-qga-demo -n qemu-ga-demo`{{"{{execute}}"}}
+
+        Log in as `fedora` with password `fedora`. Then check the agent service
+        inside the guest:
+
+        ```
+        systemctl status qemu-guest-agent --no-pager
+        ```{{"{{execute}}"}}
+
+        The service is not installed, so `systemctl` reports that the unit could
+        not be found. Keep the console open for the next task.
+      review:
+        instructions: "Did the guest report that qemu-guest-agent.service could not be found?"
+        failedTaskHelp: "Confirm you are logged into fedora-qga-demo and not the host. If the service exists but is inactive, you are using a different image; restart this demo with the quay.io/ocpv_cookbook/fedora-no-qga:latest image. Check the VM image with `oc get vm fedora-qga-demo -n qemu-ga-demo -o jsonpath='{.spec.dataVolumeTemplates[*].spec.source.registry.url}'` and confirm it references fedora-no-qga."
+      summary:
+        success: "You confirmed that the guest agent is not installed."
+        failed: "Verify the guest and the cookbook image before continuing."
+
+    - title: "Install and start the guest agent"
+      description: |-
+        In the Fedora guest console, install the agent package and enable the
+        service:
+
+        ```
+        sudo dnf install -y qemu-guest-agent && \
+        sudo systemctl enable --now qemu-guest-agent && \
+        systemctl status qemu-guest-agent --no-pager
+        ```{{"{{execute}}"}}
+
+        Run controls send commands to the Web Terminal, so use them only in
+        the terminal attached to the guest. If you opened the console in a
+        browser tab instead, paste the block there.
+
+        The final command should show `active (running)`. The agent starts with
+        the VM on subsequent boots because the service is enabled.
+
+        If you used `virtctl console`, press **Ctrl+]** to return to your shell.
+      review:
+        instructions: "Did qemu-guest-agent install successfully and report active (running)?"
+        failedTaskHelp: "Confirm the guest has network access and can reach the Fedora package repositories. Run `sudo dnf repolist` and retry the install. If the service fails to start, run `journalctl -u qemu-guest-agent` in the guest."
+      summary:
+        success: "The guest agent is installed and running."
+        failed: "Resolve the package or service error inside the guest before continuing."
+
+    - title: "Verify guest agent reporting"
+      description: |-
+        Wait for OpenShift Virtualization to report that the agent is connected:
+
+        `oc wait -n qemu-ga-demo vmi/fedora-qga-demo --for=condition=AgentConnected --timeout=300s`{{"{{execute}}"}}
+
+        Show the condition value:
+
+        `oc get vmi fedora-qga-demo -n qemu-ga-demo -o jsonpath='{.status.conditions[?(@.type=="AgentConnected")].status}{"\n"}'`{{"{{execute}}"}}
+
+        Show where each interface's data comes from. Before you installed the
+        agent this value was `domain`; now it also lists `guest-agent`, which
+        means the details came from the agent:
+
+        `oc get vmi fedora-qga-demo -n qemu-ga-demo -o jsonpath='{.status.interfaces[*].infoSource}{"\n"}'`{{"{{execute}}"}}
+
+        In the Web Terminal, display the guest OS information:
+
+        `virtctl guestosinfo fedora-qga-demo -n qemu-ga-demo`{{"{{execute}}"}}
+
+        In the web console, go to **Virtualization > VirtualMachines**, switch to
+        the **qemu-ga-demo** project, and open **fedora-qga-demo**. Then check
+        the tabs in the virtual machine details page:
+
+        1. The **Overview** tab shows guest OS and hostname details.
+        2. The **Diagnostics** tab shows **Agent connected** as `True`.
+      review:
+        instructions: "Did AgentConnected report True, and did the guest interfaces list guest-agent as the infoSource?"
+        failedTaskHelp: "Wait up to a minute and run the wait command again. If the condition never becomes True, reconnect to the guest, confirm `systemctl status qemu-guest-agent` is active, and check the virt-launcher pod logs for agent connection errors."
+      summary:
+        success: "OpenShift Virtualization is receiving guest information from the agent."
+        failed: "Confirm the agent service and wait for AgentConnected before continuing."
+
+    - title: "Automate the setup with cloud-init"
+      description: |-
+        Cloud-init can install and start the agent on first boot, so every new
+        VM reports guest information without manual steps. Create a second VM
+        with the same disk source, a `packages` entry to install the agent, and
+        a `runcmd` entry to start it:
+
+        ```
+        oc create -n qemu-ga-demo -f - <<'YAML'
+        apiVersion: kubevirt.io/v1
+        kind: VirtualMachine
+        metadata:
+          name: fedora-cloudinit
+          labels:
+            app.kubernetes.io/managed-by: console-demos-ocp-virtualization
+        spec:
+          runStrategy: Always
+          dataVolumeTemplates:
+            - apiVersion: cdi.kubevirt.io/v1beta1
+              kind: DataVolume
+              metadata:
+                name: fedora-cloudinit-rootdisk
+                labels:
+                  app.kubernetes.io/managed-by: console-demos-ocp-virtualization
+              spec:
+                source:
+                  registry:
+                    url: docker://quay.io/ocpv_cookbook/fedora-no-qga:latest
+                storage:
+                  resources:
+                    requests:
+                      storage: 10Gi
+          template:
+            metadata:
+              labels:
+                kubevirt.io/domain: fedora-cloudinit
+                app.kubernetes.io/managed-by: console-demos-ocp-virtualization
+            spec:
+              domain:
+                cpu:
+                  cores: 2
+                memory:
+                  guest: 4Gi
+                devices:
+                  disks:
+                    - name: rootdisk
+                      disk:
+                        bus: virtio
+                    - name: cloudinitdisk
+                      disk:
+                        bus: virtio
+                  interfaces:
+                    - name: default
+                      masquerade: {}
+              networks:
+                - name: default
+                  pod: {}
+              volumes:
+                - name: rootdisk
+                  dataVolume:
+                    name: fedora-cloudinit-rootdisk
+                - name: cloudinitdisk
+                  cloudInitNoCloud:
+                    userData: |-
+                      #cloud-config
+                      hostname: fedora-cloudinit
+                      users:
+                        - name: fedora
+                          lock_passwd: false
+                          plain_text_passwd: fedora
+                          groups: wheel
+                          sudo: ALL=(ALL) NOPASSWD:ALL
+                          shell: /bin/bash
+                      packages:
+                        - qemu-guest-agent
+                      runcmd:
+                        - systemctl enable --now qemu-guest-agent
+        YAML
+        ```{{"{{execute}}"}}
+
+        The two cloud-init keys do different jobs on first boot:
+
+        - `packages` passes the list to the guest's own package manager, so
+          `dnf` installs `qemu-guest-agent` before cloud-init reaches its final
+          stage. Fedora ships the package, so no extra repository is needed.
+        - `runcmd` runs at the end of first boot, after `packages` has
+          finished. The enable command therefore never races the install:
+          `systemctl enable --now` starts the agent immediately and also makes
+          it start on every later boot.
+
+        Wait for the VM to become ready:
+
+        `oc wait -n qemu-ga-demo vm/fedora-cloudinit --for=condition=Ready --timeout=900s`{{"{{execute}}"}}
+
+        Then wait for the agent to connect:
+
+        `oc wait -n qemu-ga-demo vmi/fedora-cloudinit --for=condition=AgentConnected --timeout=300s`{{"{{execute}}"}}
+
+        In the web console, go to **Virtualization > VirtualMachines**, switch to
+        the **qemu-ga-demo** project, open **fedora-cloudinit**, and check that
+        the **Diagnostics** tab shows **Agent connected** as `True`.
+
+        Other distributions use the same pattern with a different package
+        manager. On Debian, `packages` installs with `apt`. On openSUSE, the
+        agent starts automatically through udev, so the `runcmd` entry is not
+        required.
+      review:
+        instructions: "Did fedora-cloudinit reach Ready and AgentConnected without logging into the guest?"
+        failedTaskHelp: "Inspect `oc describe vm fedora-cloudinit -n qemu-ga-demo` and the DataVolume events. If the guest started but the agent is not connected, review the cloud-init logs in `/var/log/cloud-init-output.log` inside the guest."
+      summary:
+        success: "Cloud-init installed and started the guest agent automatically."
+        failed: "Check the cloud-init package install and the VM events before continuing."
+
+    - title: "Clean up the demo"
+      description: |-
+        Delete the dedicated project and every resource created by this Quick
+        Start:
+
+        `oc delete project qemu-ga-demo`{{"{{execute}}"}}
+
+        Verify that the project no longer exists:
+
+        `oc get project qemu-ga-demo`{{"{{execute}}"}}
+
+        Expect a `NotFound` response. The project deletion also removes both VMs
+        and their DataVolumes.
+      review:
+        instructions: "Did qemu-ga-demo finish deleting?"
+        failedTaskHelp: "Run `oc get project qemu-ga-demo` until it returns NotFound. Delete only this dedicated demo project."
+      summary:
+        success: "The temporary project and both demo VMs were removed."
+        failed: "Wait for the dedicated project to finish deleting."
+  conclusion: |-
+    You installed and enabled the QEMU guest agent manually, verified that the
+    VM reports guest information to OpenShift Virtualization, and automated the
+    same setup with cloud-init.
+
+    For production images, add the agent package to your base image or cloud-init
+    configuration so new VMs start with it. The guest agent exposes guest OS,
+    filesystem, user, and network details in the web console and through
+    `virtctl guestosinfo`.
+
+    Adapted from [Installing QEMU Guest Agent](https://github.com/RedHatQuickCourses/ocp-virt-cookbook/blob/main/modules/getting-started/pages/installing-qemu-guest-agent.adoc).
+  nextQuickStart: []
+{{- end }}

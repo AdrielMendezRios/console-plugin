@@ -150,6 +150,14 @@
   body: Create a Fedora VM, inspect its built-in charts, and query KubeVirt performance and lifecycle metrics with PromQL.
   quickStartId: vm-monitoring-metrics
 
+- id: install-qemu-guest-agent
+  kind: quickstart
+  topic: operate
+  durationMinutes: 30
+  title: Install the QEMU Guest Agent
+  body: Install and enable the guest agent in a Fedora VM, then automate the same setup with cloud-init.
+  quickStartId: install-qemu-guest-agent
+
 - id: vm-export-import
   kind: quickstart
   topic: operate
